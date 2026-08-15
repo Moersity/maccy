@@ -24,8 +24,6 @@ struct Get: AppIntent, CustomIntentMigratedAppIntent {
   @Parameter(title: "Number", default: 1)
   var number: Int
 
-  private let positionOffset = 1
-
   static var parameterSummary: some ParameterSummary {
     When(\.$selected, .equalTo, false) {
       Summary {
@@ -45,10 +43,7 @@ struct Get: AppIntent, CustomIntentMigratedAppIntent {
       if selected {
         item = AppState.shared.navigator.selection.first?.item
       } else {
-        let index = number - positionOffset
-        if AppState.shared.history.items.count >= index {
-          item = AppState.shared.history.items[index].item
-        }
+        item = AppState.shared.history.item(atPosition: number)?.item
       }
 
       guard let item else {

@@ -11,24 +11,43 @@ import SwiftData
 @Observable
 class History: ItemsContainer { // swiftlint:disable:this type_body_length
   static let shared = History()
+  static let displayLimit = 10
   let logger = Logger(label: "org.p0deje.Maccy")
 
   var pasteStack: PasteStack?
 
   var items: ConcatenatedCollection<HistoryItemDecorator> {
-    switch Defaults[.pinTo] {
-    case .top:
-      ConcatenatedCollection(pinnedItems, unpinnedItems)
-    case .bottom:
-      ConcatenatedCollection(unpinnedItems, pinnedItems)
-    }
+    orderedItems(pinned: pinnedItems, unpinned: unpinnedItems)
   }
   var pinnedItems: [HistoryItemDecorator] {
     searchQuery.isEmpty ? allPinnedItems : filteredPinnedItems
   }
   var unpinnedItems: [HistoryItemDecorator] {
+    Array(matchingUnpinnedItems.prefix(Self.displayLimit))
+  }
+
+  private var matchingUnpinnedItems: [HistoryItemDecorator] {
     searchQuery.isEmpty ? allUnpinnedItems : filteredUnpinnedItems
   }
+
+  func item(atPosition position: Int) -> HistoryItemDecorator? {
+    let matchingItems = orderedItems(pinned: pinnedItems, unpinned: matchingUnpinnedItems)
+    guard position > 0, position <= matchingItems.count else { return nil }
+    return matchingItems[position - 1]
+  }
+
+  private func orderedItems(
+    pinned: [HistoryItemDecorator],
+    unpinned: [HistoryItemDecorator]
+  ) -> ConcatenatedCollection<HistoryItemDecorator> {
+    switch Defaults[.pinTo] {
+    case .top:
+      ConcatenatedCollection(pinned, unpinned)
+    case .bottom:
+      ConcatenatedCollection(unpinned, pinned)
+    }
+  }
+
   var availablePins: [String] { pinManager.availablePins }
 
   var firstPinnedItem: HistoryItemDecorator? { pinnedItems.first }
@@ -115,7 +134,7 @@ class History: ItemsContainer { // swiftlint:disable:this type_body_length
 
     Task {
       for await _ in Defaults.updates(.imageMaxHeight, initial: false) {
-        for item in items {
+        for item in ConcatenatedCollection(allPinnedItems, allUnpinnedItems) {
           item.cleanupImages()
         }
       }
@@ -566,7 +585,7 @@ class History: ItemsContainer { // swiftlint:disable:this type_body_length
 
   @MainActor
   private func updateTitlesForSpecialSymbols() {
-    for item in items where item.item.imageData == nil {
+    for item in ConcatenatedCollection(allPinnedItems, allUnpinnedItems) where item.item.imageData == nil {
       updateTitle(item: item, title: item.item.generateTitle())
     }
   }

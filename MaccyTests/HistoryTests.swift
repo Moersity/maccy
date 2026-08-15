@@ -258,6 +258,38 @@ extension SharedStateTests {
       try assertStorageCounts(items: 10, contents: 10)
     }
 
+    @Test("Display is limited to ten unpinned items")
+    func displayLimit() throws {
+      Defaults[.size] = 20
+      let pinned = history.add(historyItem("pinned"))
+      history.togglePin(pinned)
+      var addedItems: [HistoryItemDecorator] = []
+
+      for index in 0..<15 {
+        addedItems.append(history.add(historyItem(String(index))))
+      }
+
+      #expect(history.unpinnedItems == Array(addedItems.reversed().prefix(History.displayLimit)))
+      #expect(history.pinnedItems == [pinned])
+      #expect(history.item(atPosition: 15) == addedItems.first)
+      try assertStorageCounts(items: 16, contents: 16)
+    }
+
+    @Test("Deleting a visible item backfills from history")
+    func deletingVisibleItemBackfills() {
+      Defaults[.size] = 20
+      var items: [HistoryItemDecorator] = []
+
+      for index in 0...10 {
+        items.append(history.add(historyItem(String(index))))
+      }
+
+      history.delete(items[10])
+
+      #expect(history.unpinnedItems.count == History.displayLimit)
+      #expect(history.items.contains(items[0]))
+    }
+
     @Test("Max size ignores pinned")
     func maxSizeIgnoresPinned() {
       var items: [HistoryItemDecorator] = []
