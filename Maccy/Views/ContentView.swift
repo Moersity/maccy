@@ -8,7 +8,7 @@ struct ContentView: View {
 
   @FocusState private var searchFocused: Bool
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @Environment(\.accessibilityContrast) private var contrast
+  @Environment(\.colorSchemeContrast) private var contrast
 
   private var panelShape: RoundedRectangle {
     RoundedRectangle(cornerRadius: Popup.panelCornerRadius, style: .continuous)
