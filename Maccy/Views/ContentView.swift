@@ -7,11 +7,17 @@ struct ContentView: View {
   @State private var scenePhase: ScenePhase = .background
 
   @FocusState private var searchFocused: Bool
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.accessibilityContrast) private var contrast
+
+  private var panelShape: RoundedRectangle {
+    RoundedRectangle(cornerRadius: Popup.panelCornerRadius, style: .continuous)
+  }
 
   var body: some View {
     ZStack {
       if #available(macOS 26.0, *) {
-        GlassEffectView()
+        GlassEffectView(cornerRadius: Popup.panelCornerRadius)
       } else {
         VisualEffectView()
       }
@@ -32,9 +38,9 @@ struct ContentView: View {
 
               FooterView(footer: appState.footer)
             }
-            .animation(.default.speed(3), value: appState.history.items)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: appState.history.items)
             .animation(
-              .default.speed(3),
+              reduceMotion ? nil : .easeOut(duration: 0.12),
               value: appState.history.pasteStack?.id
             )
             .padding(.horizontal, Popup.horizontalPadding)
@@ -56,12 +62,13 @@ struct ContentView: View {
         try? await appState.history.load()
       }
     }
-    .clipShape(RoundedRectangle(cornerRadius: Popup.panelCornerRadius, style: .continuous))
+    .clipShape(panelShape)
     .overlay {
-      RoundedRectangle(cornerRadius: Popup.panelCornerRadius, style: .continuous)
-        .strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5)
+      panelShape
+        .strokeBorder(Color.primary.opacity(contrast == .increased ? 0.3 : 0.12), lineWidth: 1)
+        .allowsHitTesting(false)
     }
-    .animation(.easeInOut(duration: 0.2), value: appState.searchVisible)
+    .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: appState.searchVisible)
     .environment(appState)
     .environment(modifierFlags)
     .environment(\.scenePhase, scenePhase)

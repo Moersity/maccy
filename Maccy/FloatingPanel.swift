@@ -5,10 +5,13 @@ import SwiftUI
 // An NSPanel subclass that implements floating panel traits.
 // https://stackoverflow.com/questions/46023769/how-to-show-a-window-without-stealing-focus-on-macos
 class FloatingPanel<Content: View>: NSPanel, NSWindowDelegate {
-  private static var openAnimationDuration: TimeInterval { 0.2 }
+  private static var openAnimationDuration: TimeInterval { 0.19 }
+  private static var dismissAnimationDuration: TimeInterval { 0.12 }
   private static var resizeAnimationDuration: TimeInterval { 0.16 }
 
   var isPresented: Bool = false
+  var isDismissing: Bool { dismissalID != nil }
+  private var dismissalID: UUID?
   var statusBarButton: NSStatusBarButton?
   let onClose: () -> Void
 
@@ -70,7 +73,6 @@ class FloatingPanel<Content: View>: NSPanel, NSWindowDelegate {
   }
 
   private func applyRoundedCorners() {
-
     for view in [contentView, contentView?.superview].compactMap({ $0 }) {
       view.wantsLayer = true
       view.layer?.cornerRadius = Popup.panelCornerRadius
@@ -80,18 +82,22 @@ class FloatingPanel<Content: View>: NSPanel, NSWindowDelegate {
   }
 
   func toggle(height: CGFloat, at popupPosition: PopupPosition = Defaults[.popupPosition]) {
-    if isPresented {
-      close()
+    if isPresented && !isDismissing {
+      dismiss()
     } else {
       open(height: height, at: popupPosition)
     }
   }
 
   func open(height: CGFloat, at popupPosition: PopupPosition = Defaults[.popupPosition]) {
+    if isDismissing {
+      close()
+    }
+
     let size = Defaults[.windowSize]
-    let miniumHeight: CGFloat = AppState.shared.popup.minimumHeight
+    let minimumHeight = AppState.shared.popup.minimumHeight
     let finalWidth = min(frame.width, size.width)
-    let finalHeight = max(min(height, size.height), miniumHeight)
+    let finalHeight = max(min(height, size.height), minimumHeight)
     let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
 
     setContentSize(NSSize(width: finalWidth, height: finalHeight))
@@ -116,7 +122,7 @@ class FloatingPanel<Content: View>: NSPanel, NSWindowDelegate {
   private func animateSpotlightOpen() {
     let timing = CAMediaTimingFunction(controlPoints: 0.16, 1, 0.3, 1)
     let scale = CABasicAnimation(keyPath: "transform.scale")
-    scale.fromValue = 0.965
+    scale.fromValue = 0.98
     scale.toValue = 1
     scale.duration = Self.openAnimationDuration
     scale.timingFunction = timing
@@ -129,16 +135,40 @@ class FloatingPanel<Content: View>: NSPanel, NSWindowDelegate {
     }
   }
 
+  func dismiss() {
+    guard isPresented, !isDismissing else { return }
+    guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+      close()
+      return
+    }
+
+    let id = UUID()
+    dismissalID = id
+    ignoresMouseEvents = true
+    NSAnimationContext.runAnimationGroup { context in
+      context.duration = Self.dismissAnimationDuration
+      context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+      context.completionHandler = { [weak self] in
+        guard let self, self.dismissalID == id else { return }
+        self.close()
+      }
+      animator().alphaValue = 0
+    }
+  }
+
   func verticallyResize(to newHeight: CGFloat) {
-    var newSize = frame.size
-    newSize.height = newHeight
-    var newOrigin = frame.origin
-    newOrigin.y += (frame.height - newSize.height)
+    guard abs(newHeight - frame.height) >= 1 else { return }
+    let newFrame = NSRect(x: frame.minX, y: frame.maxY - newHeight, width: frame.width, height: newHeight)
+
+    guard isPresented, !isDismissing, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+      setFrame(newFrame, display: true)
+      return
+    }
 
     NSAnimationContext.runAnimationGroup { context in
       context.duration = Self.resizeAnimationDuration
       context.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.8, 0.2, 1)
-      animator().setFrame(NSRect(origin: newOrigin, size: newSize), display: true)
+      animator().setFrame(newFrame, display: true)
     }
   }
 
@@ -240,21 +270,26 @@ class FloatingPanel<Content: View>: NSPanel, NSWindowDelegate {
   override func resignKey() {
     super.resignKey()
     // Don't hide while a modal interaction from this panel is active.
-    if NSApp.alertWindow == nil && !AppState.shared.suppressPopupAutoClose {
+    if isPresented && NSApp.alertWindow == nil && !AppState.shared.suppressPopupAutoClose {
       close()
     }
   }
 
   override func close() {
+    dismissalID = nil
+    isPresented = false
     super.close()
+    ignoresMouseEvents = false
     contentView?.layer?.removeAnimation(forKey: "spotlightOpenScale")
-    alphaValue = 1
+    NSAnimationContext.runAnimationGroup { context in
+      context.duration = 0
+      animator().alphaValue = 1
+    }
     let appState = AppState.shared
     appState.preview.state = .closed
     appState.isEditingItem = false
     appState.navigator.isDragAndDropInProgress = false
     appState.navigator.isManualMultiSelect = false
-    isPresented = false
     statusBarButton?.isHighlighted = false
     onClose()
   }

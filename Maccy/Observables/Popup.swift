@@ -81,6 +81,10 @@ class Popup {
     AppState.shared.appDelegate?.panel.close()  // close() calls reset
   }
 
+  func dismiss() {
+    AppState.shared.appDelegate?.panel.dismiss()
+  }
+
   func isClosed() -> Bool {
     AppState.shared.appDelegate?.panel.isPresented != true
   }
@@ -113,15 +117,15 @@ class Popup {
   private func handleFirstKeyDown() {
     guard !AppState.shared.isEditingItem else { return }
 
-    if isClosed() {
+    if isClosed() || AppState.shared.appDelegate?.panel.isDismissing == true {
       open(height: height)
       state = .opening
       KeyboardShortcuts.disable(.popup)  // Handle events via eventsMonitor. Re-enable on popup close
       return
     }
 
-    // Maccy was not opened via shortcut. We assume toggle mode and close it
-    close()
+    // Maccy was not opened via shortcut. We assume toggle mode and close it.
+    dismiss()
   }
 
   private func handleEvent(_ event: NSEvent) -> NSEvent? {
@@ -159,7 +163,7 @@ class Popup {
       }
 
       if state == .toggle && isHotKeyModifiers(event.modifierFlags) {
-        close()
+        dismiss()
         return nil
       }
     }

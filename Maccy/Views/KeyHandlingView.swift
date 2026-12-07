@@ -153,7 +153,7 @@ struct KeyHandlingView<Content: View>: View {
           appState.select(flags: .currentModifierFlags)
           return .handled
         case .close:
-          appState.popup.close()
+          appState.popup.dismiss()
           return .handled
         case .togglePreview:
           appState.preview.togglePreview()

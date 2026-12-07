@@ -24,6 +24,17 @@ jobs:
             -project Maccy.xcodeproj \
             -scheme Maccy
 
+      - name: Run unit tests
+        run: |
+          xcodebuild \
+            -project Maccy.xcodeproj \
+            -scheme Maccy \
+            -destination "platform=macOS" \
+            -only-testing:MaccyTests \
+            -parallel-testing-enabled NO \
+            CODE_SIGNING_ALLOWED=NO \
+            test
+
       - name: Build universal app
         run: |
           xcodebuild \

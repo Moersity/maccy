@@ -11,40 +11,36 @@ struct HeaderView: View {
   }
 
   var body: some View {
-    HStack(alignment: .center, spacing: 10) {
-      HStack(alignment: .center, spacing: 0) {
-        ListHeaderView(
-          searchFocused: $searchFocused,
-          searchQuery: $appState.history.searchQuery
-        )
-        .padding(.leading, Popup.horizontalPadding)
+    HStack(alignment: .center, spacing: 8) {
+      ListHeaderView(
+        searchFocused: $searchFocused,
+        searchQuery: $appState.history.searchQuery
+      )
 
-        ToolbarButton {
-          controller.togglePreview()
-        } label: {
-          Image(
-            systemName: previewPlacement == .right
-              ? "sidebar.left" : "sidebar.right"
-          )
-        }
-        .shortcutKeyHelp(
-          name: .togglePreview,
-          key: controller.state.isOpen ? "ClosePreview" : "OpenPreview",
-          tableName: "PreviewItemView",
-          replacementKey: "previewKey"
+      ToolbarButton {
+        controller.togglePreview()
+      } label: {
+        Image(
+          systemName: previewPlacement == .right
+            ? "sidebar.left" : "sidebar.right"
         )
-        .foregroundStyle(.secondary)
-        .frame(width: Popup.searchFieldHeight, height: Popup.searchFieldHeight)
-        .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-        .padding(.trailing, Popup.horizontalPadding)
       }
-      .opacity(appState.searchVisible ? 1 : 0)
-      .accessibilityHidden(!appState.searchVisible)
-      .layoutPriority(1)
+      .shortcutKeyHelp(
+        name: .togglePreview,
+        key: controller.state.isOpen ? "ClosePreview" : "OpenPreview",
+        tableName: "PreviewItemView",
+        replacementKey: "previewKey"
+      )
+      .foregroundStyle(.secondary)
+      .frame(width: 32, height: 32)
     }
+    .padding(.horizontal, Popup.horizontalPadding)
+    .frame(height: Popup.searchFieldHeight)
+    .opacity(appState.searchVisible ? 1 : 0)
+    .allowsHitTesting(appState.searchVisible)
+    .accessibilityHidden(!appState.searchVisible)
+    .layoutPriority(1)
     .padding(.top, Popup.verticalPadding)
-    .animation(.default.speed(3), value: appState.navigator.leadSelection)
-    .background(.clear)
     .frame(maxHeight: !appState.searchVisible ? 0 : nil, alignment: .top)
     .readHeight(appState, into: \.popup.headerHeight)
   }
