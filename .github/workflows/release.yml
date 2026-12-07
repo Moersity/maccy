@@ -18,6 +18,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v5
 
+      # The upstream clipboard listener tests need an interactive pasteboard session.
       - name: Run unit tests
         run: |
           xcodebuild \
@@ -25,6 +26,7 @@ jobs:
             -scheme Maccy \
             -destination "platform=macOS" \
             -only-testing:MaccyTests \
+            -skip-testing:MaccyTests/SharedStateTests/ClipboardTests \
             -parallel-testing-enabled NO \
             CODE_SIGNING_ALLOWED=NO \
             test
@@ -45,6 +47,7 @@ jobs:
             -project Maccy.xcodeproj \
             -scheme Maccy
 
+      # Work around the Swift 6.3 release optimizer crashing or hanging while compiling the panel.
       - name: Build universal app
         run: |
           xcodebuild \
@@ -54,6 +57,8 @@ jobs:
             -destination "generic/platform=macOS" \
             -derivedDataPath build/DerivedData \
             CODE_SIGNING_ALLOWED=NO \
+            SWIFT_COMPILATION_MODE=singlefile \
+            SWIFT_OPTIMIZATION_LEVEL=-Onone \
             ONLY_ACTIVE_ARCH=NO \
             ARCHS="arm64 x86_64" \
             build
