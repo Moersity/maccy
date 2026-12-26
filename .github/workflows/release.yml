@@ -31,10 +31,9 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             test
 
-  release:
+  build:
     runs-on: macos-26-intel
-    permissions:
-      contents: write
+    timeout-minutes: 25
 
     steps:
       - name: Check out source
@@ -64,16 +63,37 @@ jobs:
         run: |
           mkdir -p dist
           codesign --force --deep --sign - build/DerivedData/Build/Products/Release/Maccy.app
+          codesign --verify --deep --strict build/DerivedData/Build/Products/Release/Maccy.app
+          lipo -verify_arch arm64 x86_64 build/DerivedData/Build/Products/Release/Maccy.app/Contents/MacOS/Maccy
           ditto -c -k --sequesterRsrc --keepParent \
             build/DerivedData/Build/Products/Release/Maccy.app \
             dist/Maccy.zip
           cd dist
           shasum -a 256 Maccy.zip > SHA256SUMS.txt
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Maccy-universal
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    needs: [test, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Maccy-universal
+          path: dist
+
       - name: Create GitHub release
         env:
+          GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          (cd dist && sha256sum --check SHA256SUMS.txt)
           gh release create "$GITHUB_REF_NAME" \
             dist/Maccy.zip \
             dist/SHA256SUMS.txt \
