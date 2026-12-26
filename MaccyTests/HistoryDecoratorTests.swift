@@ -88,10 +88,16 @@ extension SharedStateTests {
     // We also need to add test for image with width bigger than max width.
     @Test("Image with height bigger than max height")
     func imageWithHeightBiggerThanMaxHeight() throws {
-      let image = try #require(NSImage(named: "NSApplicationIcon"))
+      // Use a known size without contacting IconServices on headless runners.
+      Defaults[.imageMaxHeight] = 40
+      let image = NSImage(size: NSSize(width: 160, height: 80), flipped: false) { rect in
+        NSColor.blue.setFill()
+        rect.fill()
+        return true
+      }
       let itemDecorator = historyItemDecorator(image)
       itemDecorator.sizeImages()
-      #expect(try #require(itemDecorator.thumbnailImage).size == NSSize(width: 40, height: 40))
+      #expect(try #require(itemDecorator.thumbnailImage).size == NSSize(width: 80, height: 40))
     }
 
     @Test("File", arguments: ["/tmp/foo.bar", "/tmp/产品培训/产品培训.txt"])
