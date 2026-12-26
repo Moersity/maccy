@@ -30,3 +30,6 @@
 "history_item_image_accessibility_label_no_app" = "图像，%d×%d";
 "history_item_image_accessibility_generic" = "图像";
 "toolbar_remove_paste_stack_action" = "停止粘贴堆栈";
+"paste_permission_title" = "自动粘贴需要辅助功能权限";
+"paste_permission_help" = "内容已复制，可以按 ⌘V 粘贴。请在“隐私与安全性 → 辅助功能”中启用 Maccy。如果开关已打开，请移除旧条目，再从“应用程序”中重新添加 Maccy。";
+"paste_permission_settings" = "打开辅助功能设置…";

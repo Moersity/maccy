@@ -30,3 +30,6 @@
 "history_item_image_accessibility_label_no_app" = "影像，%d×%d";
 "history_item_image_accessibility_generic" = "影像";
 "toolbar_remove_paste_stack_action" = "停止貼上堆疊";
+"paste_permission_title" = "自動貼上需要輔助使用權限";
+"paste_permission_help" = "內容已複製，可按 ⌘V 貼上。請在「隱私權與安全性 → 輔助使用」中啟用 Maccy。若已啟用，請移除舊項目，再從「應用程式」重新加入 Maccy。";
+"paste_permission_settings" = "打開輔助使用設定…";

@@ -23,3 +23,6 @@
 "history_item_image_accessibility_label_no_app" = "Image, %dx%d";
 "history_item_image_accessibility_generic" = "Image";
 "toolbar_remove_paste_stack_action" = "Stop paste stack";
+"paste_permission_title" = "Automatic paste needs Accessibility access";
+"paste_permission_help" = "Your selection is on the clipboard. You can paste it with ⌘V. Enable Maccy in Privacy & Security → Accessibility. If it is already enabled, remove it and add Maccy again from Applications.";
+"paste_permission_settings" = "Open Accessibility Settings…";

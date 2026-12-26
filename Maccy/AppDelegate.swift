@@ -11,6 +11,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
   private lazy var statusItem: NSStatusItem = {
     let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     statusItem.behavior = .removalAllowed
+    statusItem.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
     statusItem.button?.action = #selector(performStatusItemClick)
     statusItem.button?.image = Defaults[.menuIcon].image
     statusItem.button?.imagePosition = .imageLeft
@@ -199,6 +200,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
       .union(NSEvent.modifierFlags)
       .intersection(.deviceIndependentFlagsMask)
 
+    if NSApp.currentEvent?.type == .rightMouseUp || modifierFlags.contains(.control) {
+      guard let button = statusItem.button else { return }
+      if panel.isPresented { panel.close() }
+      let point = NSPoint(x: button.bounds.minX, y: button.isFlipped ? button.bounds.maxY : button.bounds.minY)
+      statusMenu(hasAccessibility: Accessibility.allowed).popUp(positioning: nil, at: point, in: button)
+      return
+    }
+
     if modifierFlags.contains(.option) {
       Defaults[.ignoreEvents].toggle()
 
@@ -210,6 +219,41 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     panel.toggle(height: AppState.shared.popup.height, at: .statusItem)
+  }
+
+  func statusMenu(hasAccessibility: Bool) -> NSMenu {
+    let menu = NSMenu()
+    menu.addItem(
+      withTitle: NSLocalizedString("preferences", comment: ""),
+      action: #selector(showPreferences),
+      keyEquivalent: ","
+    ).target = self
+    if !hasAccessibility {
+      menu.addItem(
+        withTitle: NSLocalizedString("paste_permission_settings", comment: ""),
+        action: #selector(showAccessibilitySettings),
+        keyEquivalent: ""
+      ).target = self
+    }
+    menu.addItem(.separator())
+    menu.addItem(
+      withTitle: NSLocalizedString("quit", comment: "") + " Maccy",
+      action: #selector(quitMaccy),
+      keyEquivalent: "q"
+    ).target = self
+    return menu
+  }
+
+  @objc private func showPreferences() {
+    AppState.shared.openPreferences()
+  }
+
+  @objc private func showAccessibilitySettings() {
+    Accessibility.openSettings()
+  }
+
+  @objc private func quitMaccy() {
+    AppState.shared.quit()
   }
 
   private func synchronizeMenuIconText() {

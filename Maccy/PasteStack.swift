@@ -6,8 +6,7 @@ class PasteStack: Identifiable, Hashable {
   private static var listener: Any?
 
   static func initializeIfNeeded() {
-    guard listener == nil else { return }
-    Accessibility.check()
+    guard listener == nil, Accessibility.check() else { return }
 
     var pasteDown: Bool = false
     listener = NSEvent.addGlobalMonitorForEvents(matching: [.keyUp, .keyDown]) { event in
