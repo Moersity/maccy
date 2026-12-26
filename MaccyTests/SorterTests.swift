@@ -41,6 +41,22 @@ extension SharedStateTests {
       #expect(sorter.sort([item1, item2, item3], by: .numberOfCopies) == [item1, item2, item3])
     }
 
+    @Test("Incremental insertion matches a stable full sort for every order and ties")
+    func incrementalInsertion() {
+      let tie = Self.historyItem(value: "tie", firstCopiedAt: -1, lastCopiedAt: -1, numberOfCopies: 2)
+      tie.firstCopiedAt = item2.firstCopiedAt
+      tie.lastCopiedAt = item2.lastCopiedAt
+      for mode in Sorter.By.allCases {
+        let input = [item1, item2, item3, tie]
+        var rows: [HistoryItemDecorator] = []
+        for item in input {
+          let index = sorter.insertionIndex(for: item, in: rows, by: mode)
+          rows.insert(HistoryItemDecorator(item), at: index)
+        }
+        #expect(rows.map(\.item) == sorter.sort(input, by: mode))
+      }
+    }
+
     @Test("Pinned items go to the top")
     func sortByPinToTop() {
       Defaults[.pinTo] = .top

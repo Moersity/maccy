@@ -52,6 +52,7 @@ class Clipboard {
   }
 
   func start() {
+    timer?.invalidate()
     timer = Timer.scheduledTimer(
       timeInterval: Defaults[.clipboardCheckInterval],
       target: self,
@@ -59,11 +60,6 @@ class Clipboard {
       userInfo: nil,
       repeats: true
     )
-  }
-
-  func restart() {
-    timer?.invalidate()
-    start()
   }
 
   func isPersistable(_ type: NSPasteboard.PasteboardType) -> Bool {

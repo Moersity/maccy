@@ -38,7 +38,7 @@ struct ContentView: View {
 
               FooterView(footer: appState.footer)
             }
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: appState.history.items)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: appState.history.items.count)
             .animation(
               reduceMotion ? nil : .easeOut(duration: 0.12),
               value: appState.history.pasteStack?.id

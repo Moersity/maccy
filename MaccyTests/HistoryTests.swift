@@ -258,36 +258,80 @@ extension SharedStateTests {
       try assertStorageCounts(items: 10, contents: 10)
     }
 
-    @Test("Display is limited to ten unpinned items")
-    func displayLimit() throws {
-      Defaults[.size] = 20
+    @Test("All saved items are browsable before and after loading, with pins at either end")
+    func browsingSavedHistory() async throws {
+      Defaults[.size] = 30
       let pinned = history.add(historyItem("pinned"))
       history.togglePin(pinned)
-      var addedItems: [HistoryItemDecorator] = []
+      let added = (0..<25).map { history.add(historyItem("row \($0)")) }
+      let expected = Array(added.reversed())
 
-      for index in 0..<15 {
-        addedItems.append(history.add(historyItem(String(index))))
-      }
-
-      #expect(history.unpinnedItems == Array(addedItems.reversed().prefix(History.displayLimit)))
+      #expect(history.unpinnedItems == expected)
       #expect(history.pinnedItems == [pinned])
-      #expect(history.item(atPosition: 15) == addedItems.first)
-      try assertStorageCounts(items: 16, contents: 16)
+      #expect(history.item(atPosition: 25) == added.first)
+      #expect(history.item(atPosition: 26) == pinned)
+      #expect(history.item(atPosition: 27) == nil)
+      #expect(history.item(atPosition: 0) == nil)
+      #expect(history.visibleItem(after: expected[9]) == expected[10])
+      #expect(history.unpinnedItems.filter { !$0.shortcuts.isEmpty } == Array(expected.prefix(9)))
+
+      Defaults[.pinTo] = .top
+      try await history.load()
+      #expect(history.totalCount == 26)
+      #expect(history.item(atPosition: 1)?.title == "pinned")
+      #expect(history.unpinnedItems.map(\.title) == expected.map(\.title))
+      #expect(history.lastVisibleItem?.title == "row 0")
+      try assertStorageCounts(items: 26, contents: 26)
     }
 
-    @Test("Deleting a visible item backfills from history")
-    func deletingVisibleItemBackfills() {
-      Defaults[.size] = 20
-      var items: [HistoryItemDecorator] = []
-
-      for index in 0...10 {
-        items.append(history.add(historyItem(String(index))))
+    @Test("Searching and clearing a search keep matches beyond the tenth row reachable")
+    func searchingSavedHistory() async throws {
+      Defaults[.size] = 30
+      let previousMode = Defaults[.searchMode]
+      Defaults[.searchMode] = .exact
+      defer {
+        Defaults[.searchMode] = previousMode
+        history.searchQuery = ""
       }
+      let added = (0..<15).map { history.add(historyItem("match \($0)")) }
+      let other = history.add(historyItem("different"))
+      history.searchQuery = "match"
+      for _ in 0..<100 where history.unpinnedItems.count != 15 {
+        try await Task.sleep(for: .milliseconds(10))
+      }
+      #expect(history.totalCount == 16)
+      #expect(history.unpinnedItems == Array(added.reversed()))
+      #expect(history.lastVisibleItem == added.first)
+      #expect(history.unpinnedItems.filter { !$0.shortcuts.isEmpty }.count == 9)
+      history.searchQuery = ""
+      for _ in 0..<100 where added[0].attributedTitle != nil {
+        try await Task.sleep(for: .milliseconds(10))
+      }
+      #expect(history.items.count == 16)
+      #expect(history.firstVisibleItem == other)
+      #expect(history.unpinnedItems.allSatisfy { $0.attributedTitle == nil })
+      #expect(history.unpinnedItems.filter { !$0.shortcuts.isEmpty }.count == 9)
+    }
 
-      history.delete(items[10])
+    @Test("Deleting a deep row preserves the other items and shortcut positions")
+    func deletingDeepItem() throws {
+      Defaults[.size] = 20
+      var items = (0..<16).map { history.add(historyItem(String($0))) }
+      history.delete(items.remove(at: 2))
+      #expect(history.unpinnedItems == Array(items.reversed()))
+      #expect(history.unpinnedItems.filter { !$0.shortcuts.isEmpty } == Array(items.reversed().prefix(9)))
+      try assertStorageCounts(items: 15, contents: 15)
+    }
 
-      #expect(history.unpinnedItems.count == History.displayLimit)
-      #expect(history.items.contains(items[0]))
+    @Test("Unpinning an older entry restores its position without a stale shortcut")
+    func unpinningOlderItem() {
+      Defaults[.size] = 20
+      let oldest = history.add(historyItem("oldest"))
+      history.togglePin(oldest)
+      for index in 0..<15 { history.add(historyItem(String(index))) }
+      history.togglePin(oldest)
+      #expect(history.lastVisibleItem == oldest)
+      #expect(oldest.shortcuts.isEmpty)
     }
 
     @Test("Max size ignores pinned")

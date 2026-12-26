@@ -71,6 +71,20 @@ extension SharedStateTests {
       #expect(try #require(itemDecorator.thumbnailImage).size == image.size)
     }
 
+    @Test("Image cleanup permits both images to be requested again")
+    func regenerateImages() async throws {
+      let image = try #require(NSImage(named: "StatusBarMenuImage"))
+      let row = historyItemDecorator(image)
+      row.ensureThumbnailImage()
+      row.ensurePreviewImage()
+      row.cleanupImages()
+      row.ensureThumbnailImage()
+      _ = await row.thumbnailImageGenerationTask?.result
+      let preview = await row.asyncGetPreviewImage()
+      #expect(row.thumbnailImage != nil)
+      #expect(preview != nil)
+    }
+
     // We also need to add test for image with width bigger than max width.
     @Test("Image with height bigger than max height")
     func imageWithHeightBiggerThanMaxHeight() throws {

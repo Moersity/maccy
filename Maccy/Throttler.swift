@@ -24,12 +24,9 @@ class Throttler {
       block()
     }
 
-    // If the time since the previous run is more than the required minimum delay
-    // => execute the workItem immediately
-    // else
-    // => delay the workItem execution by the minimum delay time
-    let delay = previousRun.timeIntervalSinceNow > minimumDelay ? 0 : minimumDelay
-    queue.asyncAfter(deadline: .now() + Double(delay), execute: workItem)
+    // Run the first query immediately and coalesce typing until the next interval.
+    let delay = max(0, minimumDelay - Date().timeIntervalSince(previousRun))
+    queue.asyncAfter(deadline: .now() + delay, execute: workItem)
   }
 
   func cancel() {

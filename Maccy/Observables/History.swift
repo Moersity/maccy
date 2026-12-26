@@ -11,41 +11,33 @@ import SwiftData
 @Observable
 class History: ItemsContainer { // swiftlint:disable:this type_body_length
   static let shared = History()
-  static let displayLimit = 10
   let logger = Logger(label: "org.p0deje.Maccy")
 
   var pasteStack: PasteStack?
 
   var items: ConcatenatedCollection<HistoryItemDecorator> {
-    orderedItems(pinned: pinnedItems, unpinned: unpinnedItems)
+    switch Defaults[.pinTo] {
+    case .top:
+      ConcatenatedCollection(pinnedItems, unpinnedItems)
+    case .bottom:
+      ConcatenatedCollection(unpinnedItems, pinnedItems)
+    }
   }
+
+  var totalCount: Int { allPinnedItems.count + allUnpinnedItems.count }
+
   var pinnedItems: [HistoryItemDecorator] {
     searchQuery.isEmpty ? allPinnedItems : filteredPinnedItems
   }
-  var unpinnedItems: [HistoryItemDecorator] {
-    Array(matchingUnpinnedItems.prefix(Self.displayLimit))
-  }
 
-  private var matchingUnpinnedItems: [HistoryItemDecorator] {
+  var unpinnedItems: [HistoryItemDecorator] {
     searchQuery.isEmpty ? allUnpinnedItems : filteredUnpinnedItems
   }
 
   func item(atPosition position: Int) -> HistoryItemDecorator? {
-    let matchingItems = orderedItems(pinned: pinnedItems, unpinned: matchingUnpinnedItems)
-    guard position > 0, position <= matchingItems.count else { return nil }
-    return matchingItems[position - 1]
-  }
-
-  private func orderedItems(
-    pinned: [HistoryItemDecorator],
-    unpinned: [HistoryItemDecorator]
-  ) -> ConcatenatedCollection<HistoryItemDecorator> {
-    switch Defaults[.pinTo] {
-    case .top:
-      ConcatenatedCollection(pinned, unpinned)
-    case .bottom:
-      ConcatenatedCollection(unpinned, pinned)
-    }
+    let matches = items
+    guard position > 0, position <= matches.count else { return nil }
+    return matches[position - 1]
   }
 
   var availablePins: [String] { pinManager.availablePins }
@@ -148,10 +140,11 @@ class History: ItemsContainer { // swiftlint:disable:this type_body_length
     let decorators = sorter.sort(results).map { HistoryItemDecorator($0) }
     pinManager.load(from: decorators)
     allUnpinnedItems = decorators.filter(\.isUnpinned)
-    filteredPinnedItems = allPinnedItems
-    filteredUnpinnedItems = allUnpinnedItems
+    filteredPinnedItems = []
+    filteredUnpinnedItems = []
 
     limitHistorySize(to: Defaults[.size])
+    if !searchQuery.isEmpty { updateSearchResults() }
 
     updateShortcuts()
     // Ensure that panel size is proper *after* loading all items.
@@ -169,7 +162,6 @@ class History: ItemsContainer { // swiftlint:disable:this type_body_length
 
   @MainActor
   func insertIntoStorage(_ item: HistoryItem) throws {
-    logger.info("Inserting item with id '\(item.title)'")
     Storage.shared.context.insert(item)
     Storage.shared.context.processPendingChanges()
     try? Storage.shared.context.save()
@@ -197,7 +189,6 @@ class History: ItemsContainer { // swiftlint:disable:this type_body_length
       if !item.fromMaccy {
         item.application = existingHistoryItem.application
       }
-      logger.info("Removing duplicate item '\(item.title)'")
       if let existingDecorator = firstStoredItem(where: { $0.item == existingHistoryItem }) {
         cleanup(existingDecorator)
         allUnpinnedItems.removeAll { $0 == existingDecorator }
@@ -409,7 +400,6 @@ class History: ItemsContainer { // swiftlint:disable:this type_body_length
     pasteStack = stack
 
     logger.info("Initialising PasteStack with \(stack.items.count) items")
-    logger.info("Copying \(item.item.title) from PasteStack")
 
     if modifierFlags.isEmpty {
       AppState.shared.popup.close()
@@ -441,13 +431,11 @@ class History: ItemsContainer { // swiftlint:disable:this type_body_length
       return
     }
 
-    guard let pasted = stack.items.first else {
+    guard !stack.items.isEmpty else {
       pasteStack = nil
       logger.info("PasteStack is empty")
       return
     }
-
-    logger.info("PasteStack pasted \(pasted.item.title)")
 
     stack.items.removeFirst()
 
@@ -456,8 +444,6 @@ class History: ItemsContainer { // swiftlint:disable:this type_body_length
       logger.info("PasteStack is empty")
       return
     }
-
-    logger.info("Copying \(item.item.title) from PasteStack. \(stack.items.count) items remaining in stack.")
 
     Task {
       if stack.modifierFlags.isEmpty {
@@ -542,6 +528,16 @@ class History: ItemsContainer { // swiftlint:disable:this type_body_length
   }
 
   private func updateSearchResults() {
+    for item in ConcatenatedCollection(filteredPinnedItems, filteredUnpinnedItems) {
+      item.attributedTitle = nil
+    }
+    if searchQuery.isEmpty {
+      filteredPinnedItems = []
+      filteredUnpinnedItems = []
+      updateUnpinnedShortcuts()
+      return
+    }
+
     filteredPinnedItems = filteredItems(
       from: search.search(string: searchQuery, within: allPinnedItems)
     )
@@ -568,8 +564,7 @@ class History: ItemsContainer { // swiftlint:disable:this type_body_length
   }
 
   private func insertUnpinned(_ item: HistoryItemDecorator) {
-    let sortedItems = sorter.sort(allUnpinnedItems.map(\.item) + [item.item])
-    guard let index = sortedItems.firstIndex(of: item.item) else { return }
+    let index = sorter.insertionIndex(for: item.item, in: allUnpinnedItems)
     allUnpinnedItems.insert(item, at: index)
   }
 
@@ -597,15 +592,14 @@ class History: ItemsContainer { // swiftlint:disable:this type_body_length
   }
 
   private func updateUnpinnedShortcuts() {
-    let shortcutItems = unpinnedItems.filter(\.isVisible)
-    for item in shortcutItems {
-      item.shortcuts = []
-    }
-
-    var index = 1
-    for item in shortcutItems.prefix(9) {
-      item.shortcuts = KeyShortcut.create(character: String(index))
-      index += 1
+    var number = 1
+    for item in unpinnedItems {
+      if number <= 9 && item.isVisible {
+        item.shortcuts = KeyShortcut.create(character: String(number))
+        number += 1
+      } else if !item.shortcuts.isEmpty {
+        item.shortcuts = []
+      }
     }
   }
 }

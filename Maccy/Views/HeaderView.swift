@@ -17,6 +17,14 @@ struct HeaderView: View {
         searchQuery: $appState.history.searchQuery
       )
 
+      let total = appState.history.totalCount
+      let count = appState.history.searchQuery.isEmpty ? "\(total)" : "\(appState.history.items.count) / \(total)"
+      Text(verbatim: count)
+        .font(.callout.monospacedDigit())
+        .foregroundStyle(.secondary)
+        .fixedSize()
+        .accessibilityIdentifier("history-count")
+
       ToolbarButton {
         controller.togglePreview()
       } label: {

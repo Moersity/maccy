@@ -53,6 +53,25 @@ class Sorter {
     }
   }
 
+  // Find the upper bound so ties stay in the same order as a stable sort after appending.
+  func insertionIndex(
+    for item: HistoryItem,
+    in items: [HistoryItemDecorator],
+    by: By = Defaults[.sortBy]
+  ) -> Int {
+    var low = 0
+    var high = items.count
+    while low < high {
+      let middle = low + (high - low) / 2
+      if bySortingAlgorithm(item, items[middle].item, by) {
+        high = middle
+      } else {
+        low = middle + 1
+      }
+    }
+    return low
+  }
+
   private func bySortingAlgorithm(_ lhs: HistoryItem, _ rhs: HistoryItem, _ by: By) -> Bool {
     switch by {
     case .firstCopiedAt:

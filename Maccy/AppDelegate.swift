@@ -56,7 +56,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     Task {
       for await _ in Defaults.updates(.clipboardCheckInterval, initial: false) {
-        Clipboard.shared.restart()
+        Clipboard.shared.start()
       }
     }
 
